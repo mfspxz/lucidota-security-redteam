@@ -1,0 +1,16 @@
+[package]
+name = "redteam"
+version = "0.1.0"
+edition = "2021"
+description = "sec-014: adversarial campaign — attacks against every security crate; defenses must hold, gaps get findings"
+
+[dependencies]
+cute-e2ee = { path = "../cute-e2ee" }
+vault = { path = "../vault" }
+airgap-toolkit = { path = "../airgap-toolkit" }
+ipc = { path = "../ipc" }
+failclosed = { path = "../failclosed" }
+provenance = { path = "../provenance" }
+backup-crypto = { path = "../backup-crypto" }
+base64 = "0.22"
+serde_json = "1"
