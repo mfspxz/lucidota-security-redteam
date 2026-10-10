@@ -11,34 +11,56 @@
 
 use cute_e2ee::{Keypair, PublicKey, SecretKey};
 
+pub mod organelle;
+
 // ---------------------------------------------------------------------------
 // A1: cross-protocol confusion — feed a seal_box envelope to secretbox_open
 // ---------------------------------------------------------------------------
-#[test]
-fn a1_cross_protocol_envelope_rejected() {
+pub(crate) fn a1_cross_protocol_envelope_rejected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let kp = Keypair::generate();
     let sealed = cute_e2ee::seal(&kp.public, b"m").unwrap();
     // 0x01 != 0x02: version byte must stop cross-protocol use
     let r = cute_e2ee::secretbox_open(&[1u8; 32], &sealed);
     assert!(r.is_err(), "cross-protocol open must fail");
+    }))
+    .map_err(|_| format!("attack a1_cross_protocol_envelope_rejected failed its assertions"))
+}
+
+#[test]
+fn a1_cross_protocol_envelope_rejected() {
+    a1_cross_protocol_envelope_rejected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A2: key-confusion — attacker's keypair, victim's ciphertext
 // ---------------------------------------------------------------------------
-#[test]
-fn a2_attacker_key_cannot_open_victim_box() {
+pub(crate) fn a2_attacker_key_cannot_open_victim_box_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let victim = Keypair::generate();
     let attacker = Keypair::generate();
     let sealed = cute_e2ee::seal(&victim.public, b"victim data").unwrap();
     assert!(cute_e2ee::open(&attacker.secret, &sealed).is_err());
+    }))
+    .map_err(|_| format!("attack a2_attacker_key_cannot_open_victim_box failed its assertions"))
+}
+
+#[test]
+fn a2_attacker_key_cannot_open_victim_box() {
+    a2_attacker_key_cannot_open_victim_box_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A3: bit-flip every position of a sealed envelope — none may decrypt
 // ---------------------------------------------------------------------------
-#[test]
-fn a3_bitflip_anywhere_kills_decryption() {
+pub(crate) fn a3_bitflip_anywhere_kills_decryption_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let kp = Keypair::generate();
     let sealed = cute_e2ee::seal(&kp.public, b"flip me").unwrap();
     let mut bad_count = 0;
@@ -52,13 +74,22 @@ fn a3_bitflip_anywhere_kills_decryption() {
         }
     }
     assert_eq!(bad_count, 0, "some bit-flip still decrypted!");
+    }))
+    .map_err(|_| format!("attack a3_bitflip_anywhere_kills_decryption failed its assertions"))
+}
+
+#[test]
+fn a3_bitflip_anywhere_kills_decryption() {
+    a3_bitflip_anywhere_kills_decryption_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A4: version-byte confusion — claim a secretbox is a sealed box and vice versa
 // ---------------------------------------------------------------------------
-#[test]
-fn a4_version_confusion_rejected() {
+pub(crate) fn a4_version_confusion_rejected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let kp = Keypair::generate();
     let mut sealed = cute_e2ee::seal(&kp.public, b"v").unwrap();
     sealed[0] = 0x02; // lie: claim it's a secretbox
@@ -66,13 +97,22 @@ fn a4_version_confusion_rejected() {
     let mut sym = cute_e2ee::secretbox_seal(&[2u8; 32], b"v").unwrap();
     sym[0] = 0x01;
     assert!(cute_e2ee::secretbox_open(&[2u8; 32], &sym).is_err());
+    }))
+    .map_err(|_| format!("attack a4_version_confusion_rejected failed its assertions"))
+}
+
+#[test]
+fn a4_version_confusion_rejected() {
+    a4_version_confusion_rejected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A5: vault exfiltration via Debug / audit log
 // ---------------------------------------------------------------------------
-#[test]
-fn a5_vault_leaks_nothing_via_debug_or_audit() {
+pub(crate) fn a5_vault_leaks_nothing_via_debug_or_audit_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let mut v = vault::Vault::new();
     v.insert("cibc_password", b"S3kret!99".to_vec());
     v.with_secret("attacker-svc", "cibc_password", |_| ()).unwrap();
@@ -80,13 +120,22 @@ fn a5_vault_leaks_nothing_via_debug_or_audit() {
     assert!(!debug.contains("S3kret!99"), "audit log leaks the value");
     let s = vault::SecretString::new(b"S3kret!99".to_vec());
     assert!(!format!("{:?}", s).contains("S3kret!99"));
+    }))
+    .map_err(|_| format!("attack a5_vault_leaks_nothing_via_debug_or_audit failed its assertions"))
+}
+
+#[test]
+fn a5_vault_leaks_nothing_via_debug_or_audit() {
+    a5_vault_leaks_nothing_via_debug_or_audit_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A6: redactor vs split-secret — FINDING F-RT1 (documents a real limitation)
 // ---------------------------------------------------------------------------
-#[test]
-fn a6_redactor_split_secret_limitation() {
+pub(crate) fn a6_redactor_split_secret_limitation_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     // The redactor matches whole values. A secret split across a log line
     // boundary ("S3k" + "ret!99") is NOT scrubbed. This is a documented
     // limitation, not a silent hole: the test pins the behavior.
@@ -99,38 +148,65 @@ fn a6_redactor_split_secret_limitation() {
         clean.contains("S3k") || clean.contains("ret!99"),
         "if this ever gets scrubbed, F-RT1 is fixed — update the report"
     );
+    }))
+    .map_err(|_| format!("attack a6_redactor_split_secret_limitation failed its assertions"))
+}
+
+#[test]
+fn a6_redactor_split_secret_limitation() {
+    a6_redactor_split_secret_limitation_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A7: airgap splice — chunks from two different exports combined
 // ---------------------------------------------------------------------------
-#[test]
-fn a7_airgap_splice_rejected() {
+pub(crate) fn a7_airgap_splice_rejected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let a = airgap_toolkit::export_armored("a", b"payload AAAA", 4);
     let b = airgap_toolkit::export_armored("b", b"payload BBBB", 4);
     let mut mixed = vec![a[0].clone()];
     mixed.extend(b.into_iter().skip(1));
     assert!(airgap_toolkit::import_armored(&mixed).is_err());
+    }))
+    .map_err(|_| format!("attack a7_airgap_splice_rejected failed its assertions"))
+}
+
+#[test]
+fn a7_airgap_splice_rejected() {
+    a7_airgap_splice_rejected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A8: airgap truncation smuggling — drop the last chunk, claim completeness
 // ---------------------------------------------------------------------------
-#[test]
-fn a8_airgap_truncation_detected() {
+pub(crate) fn a8_airgap_truncation_detected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let chunks = airgap_toolkit::export_armored("t", b"0123456789abcdef", 4);
     let short = &chunks[..chunks.len() - 1];
     assert!(matches!(
         airgap_toolkit::import_armored(short).unwrap_err(),
         airgap_toolkit::AirgapError::MissingChunk(_, _)
     ));
+    }))
+    .map_err(|_| format!("attack a8_airgap_truncation_detected failed its assertions"))
+}
+
+#[test]
+fn a8_airgap_truncation_detected() {
+    a8_airgap_truncation_detected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A9: failclosed — no rule, no allow; rule for other principal doesn't transfer
 // ---------------------------------------------------------------------------
-#[test]
-fn a9_policy_no_implicit_allow() {
+pub(crate) fn a9_policy_no_implicit_allow_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     use failclosed::{Policy, Request, Rule, Verdict};
     let mut p = Policy::deny_by_default();
     p.allow_rule(Rule {
@@ -151,13 +227,22 @@ fn a9_policy_no_implicit_allow() {
         resource: "x".into(),
     });
     assert_eq!(v, Verdict::Allow);
+    }))
+    .map_err(|_| format!("attack a9_policy_no_implicit_allow failed its assertions"))
+}
+
+#[test]
+fn a9_policy_no_implicit_allow() {
+    a9_policy_no_implicit_allow_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A10: provenance forgery — rewrite history, re-verify must fail
 // ---------------------------------------------------------------------------
-#[test]
-fn a10_provenance_history_rewrite_detected() {
+pub(crate) fn a10_provenance_history_rewrite_detected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let mut c = provenance::Chain::new();
     c.record("alice", "created", "keys", &cute_e2ee::hash_hex(b"k1"), &[]);
     c.record("alice", "created", "backup", &cute_e2ee::hash_hex(b"b1"), &["keys".into()]);
@@ -173,13 +258,22 @@ fn a10_provenance_history_rewrite_detected() {
     forged["prev_hash"] = serde_json::json!("deadbeef");
     v.as_array_mut().unwrap().push(forged);
     assert!(provenance::Chain::from_json(&v.to_string()).is_err());
+    }))
+    .map_err(|_| format!("attack a10_provenance_history_rewrite_detected failed its assertions"))
+}
+
+#[test]
+fn a10_provenance_history_rewrite_detected() {
+    a10_provenance_history_rewrite_detected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A11: backup — swap two files' blobs inside a valid archive (hash mismatch)
 // ---------------------------------------------------------------------------
-#[test]
-fn a11_backup_blob_swap_detected() {
+pub(crate) fn a11_backup_blob_swap_detected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     use std::io::Write;
     let src = std::env::temp_dir().join("rt-bk-src");
     let _ = std::fs::remove_dir_all(&src);
@@ -198,13 +292,22 @@ fn a11_backup_blob_swap_detected() {
     let _ = std::fs::remove_dir_all(&dest);
     assert!(backup_crypto::restore(&bad, &key, &dest).is_err());
     let _ = std::fs::remove_dir_all(&src);
+    }))
+    .map_err(|_| format!("attack a11_backup_blob_swap_detected failed its assertions"))
+}
+
+#[test]
+fn a11_backup_blob_swap_detected() {
+    a11_backup_blob_swap_detected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A12: IPC replay — FINDING F-RT2: identical calls both succeed (no nonces)
 // ---------------------------------------------------------------------------
-#[test]
-fn a12_ipc_no_replay_protection() {
+pub(crate) fn a12_ipc_no_replay_protection_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     use failclosed::Rule;
     use ipc::{IpcClient, IpcServer};
     use std::sync::mpsc;
@@ -236,13 +339,22 @@ fn a12_ipc_no_replay_protection() {
     let r1 = c.call("transfer", "ledger", params.clone()).unwrap();
     let r2 = c.call("transfer", "ledger", params.clone()).unwrap();
     assert_eq!(r1, r2, "replay must produce the identical effect (this is the gap)");
+    }))
+    .map_err(|_| format!("attack a12_ipc_no_replay_protection failed its assertions"))
+}
+
+#[test]
+fn a12_ipc_no_replay_protection() {
+    a12_ipc_no_replay_protection_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A13: IPC — authenticated principal cannot reach another principal's method
 // ---------------------------------------------------------------------------
-#[test]
-fn a13_ipc_principal_isolation() {
+pub(crate) fn a13_ipc_principal_isolation_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     use failclosed::Rule;
     use ipc::{IpcClient, IpcServer};
     use std::sync::mpsc;
@@ -270,15 +382,31 @@ fn a13_ipc_principal_isolation() {
     let sp = std::env::temp_dir().join("rt-ipc2.sock");
     let mut c = IpcClient::connect(&sp, "bob", b"b-tok").unwrap();
     assert!(c.call("read", "x", serde_json::json!({})).is_err());
+    }))
+    .map_err(|_| format!("attack a13_ipc_principal_isolation failed its assertions"))
+}
+
+#[test]
+fn a13_ipc_principal_isolation() {
+    a13_ipc_principal_isolation_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------
 // A14: key serialization — malformed base64 keys rejected, never panics
 // ---------------------------------------------------------------------------
-#[test]
-fn a14_malformed_keys_rejected() {
+pub(crate) fn a14_malformed_keys_rejected_attack() -> Result<(), String> {
+    // Attack body preserved verbatim from the original #[test]; panics
+    // (failed assertions) become Err so the organelle can report them.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     for bad in ["", "!!!", "AAAA", &"A".repeat(100)] {
         assert!(SecretKey::from_base64(bad).is_err(), "accepted: {}", &bad[..8.min(bad.len())]);
         assert!(PublicKey::from_base64(bad).is_err());
     }
+    }))
+    .map_err(|_| format!("attack a14_malformed_keys_rejected failed its assertions"))
+}
+
+#[test]
+fn a14_malformed_keys_rejected() {
+    a14_malformed_keys_rejected_attack().expect("attack must hold");
 }

@@ -14,3 +14,5 @@ provenance = { path = "../provenance" }
 backup-crypto = { path = "../backup-crypto" }
 base64 = "0.22"
 serde_json = "1"
+organelle-manifest = { path = "../../organelles/crates/organelle-manifest" }
+organelle-host = { path = "../../organelles/crates/organelle-host" }
