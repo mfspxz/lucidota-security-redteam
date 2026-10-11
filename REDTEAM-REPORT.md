@@ -60,7 +60,7 @@ already call directly, so replay protection bounds a stolen-frame attacker,
 not a credential thief.
 
 **F-RT3 (High): airgap-toolkit index-permutation bypass — FOUND 2026-10-10
-(re-attack wave, lane 2).** The per-chunk BLAKE3 hash covers only the raw
+(re-attack wave, lane 2); FIXED 2026-10-10 (fix lane, instance-only).** The per-chunk BLAKE3 hash covers only the raw
 chunk bytes, NOT the header (`i/total`, name, payload hash). An attacker who
 can tamper with chunks in transit (inside the sec-014 attacker model)
 rewrites the embedded indices and recomputes the unkeyed whole-payload hash,
@@ -80,6 +80,18 @@ signatures. The re-attack probe
 panics BYPASSED today and panics "F-RT3 appears FIXED" if the behavior ever
 changes, forcing a report update.
 
+**FIX 2026-10-10 (fix lane):** the per-chunk tag now binds the full header —
+`BLAKE3("AIRGAP1-chunk-v2" || name || index u64 LE || total u64 LE ||
+payload_hash || raw)` (`airgap-toolkit/src/lib.rs::chunk_tag`). The
+permuted-index set now fails closed with `ChunkHashMismatch`; probe a7
+prints HELD. Instance-only per R-1 (class closure needs a fresh adversarial
+wave). Wire format changed: pre-fix exports (tag = BLAKE3(raw)) are rejected
+by the new verifier — re-export to migrate. Residual unchanged: tags are
+unkeyed integrity, not authentication; adversarial transports still need the
+out-of-band signature layer. Fix-verification: falsification.jsonl seq 259
+(`kind=fix-verification`, `class_scope=instance-only`, links probe a7 and
+the seq-258 defect entry).
+
 ## Re-attack wave (lane 2, brutal-audit rollout round 2, 2026-10-10)
 
 Runnable proof: `cargo test -p redteam --test reattack_wave2 -- --nocapture`
@@ -94,7 +106,7 @@ independent samples — never the original payloads replayed.
 | a4_version_confusion_mutated | A4 | HELD | 11/11 version-lie/truncation rejected, no panics |
 | a5_vault_debug_mutated | A5 | HELD | no leaks across string/binary/empty/decoy values, 2 services |
 | a6_redactor_split_pin_mutated | A6 | FINDING-CONFIRMED | F-RT1 still pins (3 new split offsets); WONT-FIX stands |
-| a7_airgap_splice_mutated | A7 | **BYPASSED (F-RT3)** | index-permutation + recomputed payload hash imported cleanly |
+| a7_airgap_splice_mutated | A7 | **HELD (F-RT3 fix)** | permuted indices (2,1,0,3) + recomputed payload hash → ChunkHashMismatch; instance-only |
 | a8_airgap_truncation_mutated | A8 | HELD | 3/3 truncation positions → MissingChunk |
 | a9_policy_confusion_mutated | A9 | HELD | 7/7 confusable principals denied |
 | a10_provenance_forgery_mutated | A10 | HELD | artifact_id rewrite, sig-byte flip, reorder all rejected |
@@ -106,11 +118,12 @@ independent samples — never the original payloads replayed.
 | a13_principal_isolation_mutated | A13 | HELD | cross-method denied both ways; 'Alice' fails auth |
 | a14_malformed_keys_mutated | A14 | HELD | 10/10 malformed encodings rejected, no panics |
 
-Result: 16/17 probes green (14 HELD, 1 RESIDUAL-CONFIRMED, 1
-FINDING-CONFIRMED), 1 BYPASSED (F-RT3, pinned). Held probes promote their
+Result: 17/17 probes green (15 HELD, 1 RESIDUAL-CONFIRMED, 1
+FINDING-CONFIRMED). Held probes promote their
 classes toward closure per the rigor policy; A12 stays instance-only
 (window-eviction residual empirically confirmed — class closure denied);
-A7's class claim is superseded by F-RT3.
+F-RT3 is FIXED at instance scope (a7 HELD; class closure needs a fresh
+adversarial wave per R-1).
 
 ## Methodology notes
 

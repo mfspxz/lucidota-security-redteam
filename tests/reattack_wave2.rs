@@ -584,11 +584,17 @@ fn w2_a7_airgap_splice_mutated() {
             );
         }
         Err(e) => {
-            // The gap no longer pins: force a report update instead of going green silently.
-            panic!(
-                "F-RT3 appears FIXED (permuted import rejected: {:?}): update REDTEAM-REPORT.md, \
-                 close the finding, re-run this wave",
-                e
+            // F-RT3 FIXED 2026-10-10 (fix lane): the chunk tag now binds the
+            // header index, so the permuted set fails closed. Probe stays as
+            // a regression pin: if a future change lets the permuted set
+            // import cleanly, the Ok branch above panics BYPASSED again.
+            verdict(
+                "a7_airgap_splice_mutated",
+                "HELD",
+                &format!(
+                    "F-RT3 fix verified: index-permutation (2,1,0,3) + recomputed payload hash rejected ({:?}); chunk tag binds the header index",
+                    e
+                ),
             );
         }
     }
