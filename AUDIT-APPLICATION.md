@@ -105,3 +105,18 @@ New `tests/reattack_wave2.rs`: 17 probes, all mutated variants of A1..A14
 ## Test counts (measured 2026-10-10, post-wave)
 `cargo test -p redteam --test reattack_wave2`: 16 passed, 1 failed (F-RT3 pin).
 `cargo test -p redteam` (lib): unchanged green.
+
+## BRUTAL-AUDIT ROLLOUT ROUND 3 — LANE 6 (2026-10-10)
+
+**Scope:** CallOk migration for the 6 security crates round 2 deliberately left
+for their owners (in-flight WIP): redteam, ipc, sec-organelles, provenance,
+failclosed, threatmodel.
+
+**This repo:**
+- Commit(s): 4a8758a
+- Tests: 34/34 (17 lib + 17 reattack_wave2 integration)
+- Change: CallOk API: X[".."] => X.output[".."] (7 sites, test-only).
+- Method: mechanical, test-only, zero behavior change. Selective staging via
+  hunk filter (only lines equal to old + ".output" insertions staged); the
+  other lane's round-2 re-attack WIP (BOUNDS.md, lib.rs attack code) left
+  unstaged and untouched.
