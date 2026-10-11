@@ -244,19 +244,24 @@ pub(crate) fn a10_provenance_history_rewrite_detected_attack() -> Result<(), Str
     // (failed assertions) become Err so the organelle can report them.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
     let mut c = provenance::Chain::new();
-    c.record("alice", "created", "keys", &cute_e2ee::hash_hex(b"k1"), &[]);
-    c.record("alice", "created", "backup", &cute_e2ee::hash_hex(b"b1"), &["keys".into()]);
+    c.record("alice", "created", "keys", &cute_e2ee::hash_hex(b"k1"), &[]).unwrap();
+    c.record("alice", "created", "backup", &cute_e2ee::hash_hex(b"b1"), &["keys".into()]).unwrap();
     let j = c.to_json();
     let mut v: serde_json::Value = serde_json::from_str(&j).unwrap();
     // attacker rewrites the actor of the backup event
-    v[1]["actor"] = serde_json::json!("mallory");
+    v["events"][1]["actor"] = serde_json::json!("mallory");
     assert!(provenance::Chain::from_json(&v.to_string()).is_err());
     // attacker tries to APPEND a forged event with a made-up prev_hash
     v = serde_json::from_str(&j).unwrap();
-    let mut forged = v[1].clone();
+    let mut forged = v["events"][1].clone();
     forged["artifact_id"] = serde_json::json!("evil");
     forged["prev_hash"] = serde_json::json!("deadbeef");
-    v.as_array_mut().unwrap().push(forged);
+    v["events"].as_array_mut().unwrap().push(forged);
+    assert!(provenance::Chain::from_json(&v.to_string()).is_err());
+    // attacker swaps in a forged verifying key (key-substitution attack):
+    // events signed by the real key no longer verify under the attacker's key.
+    v = serde_json::from_str(&j).unwrap();
+    v["verifying_key"] = serde_json::json!("00".repeat(32));
     assert!(provenance::Chain::from_json(&v.to_string()).is_err());
     }))
     .map_err(|_| format!("attack a10_provenance_history_rewrite_detected failed its assertions"))
@@ -302,14 +307,21 @@ fn a11_backup_blob_swap_detected() {
 }
 
 // ---------------------------------------------------------------------------
-// A12: IPC replay — FINDING F-RT2: identical calls both succeed (no nonces)
+// A12: IPC replay — F-RT2 FIXED (instance-only, R-1).
+// The fix: per-call 16-byte nonce + server-side dedup window (NONCE_WINDOW).
+// This attack resends the EXACT captured frame bytes; the server must reject
+// the duplicate. Claim scope is instance-only: a dedicated re-attack wave
+// with mutated replay strategies (cross-connection, window-eviction, nonce
+// truncation) is still required before any class-level claim.
 // ---------------------------------------------------------------------------
-pub(crate) fn a12_ipc_no_replay_protection_attack() -> Result<(), String> {
+pub(crate) fn a12_ipc_replay_rejected_attack() -> Result<(), String> {
     // Attack body preserved verbatim from the original #[test]; panics
     // (failed assertions) become Err so the organelle can report them.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    use base64::prelude::*;
     use failclosed::Rule;
-    use ipc::{IpcClient, IpcServer};
+    use ipc::{Call, IpcClient};
+    use std::io::Read;
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -333,19 +345,32 @@ pub(crate) fn a12_ipc_no_replay_protection_attack() -> Result<(), String> {
     rx.recv_timeout(Duration::from_secs(5)).unwrap();
     let sp = std::env::temp_dir().join("rt-ipc.sock");
     let mut c = IpcClient::connect(&sp, "svc", b"tok").unwrap();
-    let params = serde_json::json!({"to": "mallory", "amount": 100});
-    // An attacker replaying a captured call gets it executed AGAIN.
-    // FINDING F-RT2: no per-call nonce/dedup — replay succeeds.
-    let r1 = c.call("transfer", "ledger", params.clone()).unwrap();
-    let r2 = c.call("transfer", "ledger", params.clone()).unwrap();
-    assert_eq!(r1, r2, "replay must produce the identical effect (this is the gap)");
+    // Capture the exact bytes of one legitimate call (fixed nonce).
+    let mut nb = [0u8; 16];
+    std::fs::File::open("/dev/urandom").unwrap().read_exact(&mut nb).unwrap();
+    let call = Call {
+        method: "transfer".into(),
+        resource: "ledger".into(),
+        params: serde_json::json!({"to": "mallory", "amount": 100}),
+        nonce: BASE64_STANDARD.encode(nb),
+    };
+    let r1 = c.send_call(&call).unwrap();
+    assert_eq!(r1, serde_json::json!({"to": "mallory", "amount": 100}));
+    // An attacker replaying the captured frame byte-for-byte must be rejected.
+    match c.send_call(&call) {
+        Err(ipc::IpcError::ReplayDetected) => {}
+        _ => panic!("replay was NOT rejected: F-RT2 fix failed its instance check"),
+    }
+    // The gate is replay-only: a fresh call with a fresh nonce still executes.
+    let r3 = c.call("transfer", "ledger", serde_json::json!({"to": "mallory", "amount": 100})).unwrap();
+    assert_eq!(r3, serde_json::json!({"to": "mallory", "amount": 100}));
     }))
-    .map_err(|_| format!("attack a12_ipc_no_replay_protection failed its assertions"))
+    .map_err(|_| format!("attack a12_ipc_replay_rejected failed its assertions"))
 }
 
 #[test]
-fn a12_ipc_no_replay_protection() {
-    a12_ipc_no_replay_protection_attack().expect("attack must hold");
+fn a12_ipc_replay_rejected() {
+    a12_ipc_replay_rejected_attack().expect("attack must hold");
 }
 
 // ---------------------------------------------------------------------------

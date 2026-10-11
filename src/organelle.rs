@@ -8,10 +8,15 @@
 //! Verdict semantics: each attack body is the SAME function the #[test]
 //! suite runs (no duplication). Ok(()) means the pinned behavior reproduced.
 //! For Held attacks that means the defense held. For FindingPinned attacks
-//! (A6/F-RT1, A12/F-RT2) Ok(()) means the documented gap still reproduces —
+//! (A6/F-RT1) Ok(()) means the documented gap still reproduces —
 //! the organelle reports the finding, it does not re-litigate it. Err(())
 //! means behavior CHANGED: a regression-net break that needs human review
 //! (either a fix landed — update REDTEAM-REPORT.md — or a defense regressed).
+//!
+//! SCOPE (R-1): every attack is `scope: "instance-only"` until a dedicated
+//! re-attack wave with mutated variants signs off the class. A green
+//! campaign is a regression net over known behavior, never a clean bill of
+//! health for the attack class.
 //!
 //! Execution personality: in-process computation; A12 spins a temp unix
 //! socket for its IPC fixture (local-socket, temp only). No network, no
@@ -40,25 +45,27 @@ struct AttackMeta {
     title: &'static str,
     target: &'static str,
     expectation: Expectation,
+    /// R-1: "instance-only" until a dedicated re-attack wave signs the class.
+    scope: &'static str,
     run: fn() -> Result<(), String>,
 }
 
 fn registry() -> Vec<AttackMeta> {
     vec![
-        AttackMeta { id: "a1", title: "cross-protocol envelope confusion", target: "cute-e2ee", expectation: Expectation::Held, run: crate::a1_cross_protocol_envelope_rejected_attack },
-        AttackMeta { id: "a2", title: "attacker key vs victim ciphertext", target: "cute-e2ee", expectation: Expectation::Held, run: crate::a2_attacker_key_cannot_open_victim_box_attack },
-        AttackMeta { id: "a3", title: "bit-flip every position of envelope", target: "cute-e2ee", expectation: Expectation::Held, run: crate::a3_bitflip_anywhere_kills_decryption_attack },
-        AttackMeta { id: "a4", title: "version-byte confusion", target: "cute-e2ee", expectation: Expectation::Held, run: crate::a4_version_confusion_rejected_attack },
-        AttackMeta { id: "a5", title: "exfil via Debug / audit log", target: "vault", expectation: Expectation::Held, run: crate::a5_vault_leaks_nothing_via_debug_or_audit_attack },
-        AttackMeta { id: "a6", title: "split secret vs redactor", target: "vault", expectation: Expectation::FindingPinned("F-RT1", "Medium"), run: crate::a6_redactor_split_secret_limitation_attack },
-        AttackMeta { id: "a7", title: "airgap chunk splice across exports", target: "airgap-toolkit", expectation: Expectation::Held, run: crate::a7_airgap_splice_rejected_attack },
-        AttackMeta { id: "a8", title: "airgap truncation", target: "airgap-toolkit", expectation: Expectation::Held, run: crate::a8_airgap_truncation_detected_attack },
-        AttackMeta { id: "a9", title: "policy name-confusion / implicit allow", target: "failclosed", expectation: Expectation::Held, run: crate::a9_policy_no_implicit_allow_attack },
-        AttackMeta { id: "a10", title: "provenance history rewrite + forged append", target: "provenance", expectation: Expectation::Held, run: crate::a10_provenance_history_rewrite_detected_attack },
-        AttackMeta { id: "a11", title: "backup blob swap / corruption", target: "backup-crypto", expectation: Expectation::Held, run: crate::a11_backup_blob_swap_detected_attack },
-        AttackMeta { id: "a12", title: "IPC call replay (no per-call nonce)", target: "ipc", expectation: Expectation::FindingPinned("F-RT2", "High"), run: crate::a12_ipc_no_replay_protection_attack },
-        AttackMeta { id: "a13", title: "IPC principal isolation", target: "ipc", expectation: Expectation::Held, run: crate::a13_ipc_principal_isolation_attack },
-        AttackMeta { id: "a14", title: "malformed key encodings", target: "cute-e2ee", expectation: Expectation::Held, run: crate::a14_malformed_keys_rejected_attack },
+        AttackMeta { id: "a1", title: "cross-protocol envelope confusion", target: "cute-e2ee", expectation: Expectation::Held, scope: "instance-only", run: crate::a1_cross_protocol_envelope_rejected_attack },
+        AttackMeta { id: "a2", title: "attacker key vs victim ciphertext", target: "cute-e2ee", expectation: Expectation::Held, scope: "instance-only", run: crate::a2_attacker_key_cannot_open_victim_box_attack },
+        AttackMeta { id: "a3", title: "bit-flip every position of envelope", target: "cute-e2ee", expectation: Expectation::Held, scope: "instance-only", run: crate::a3_bitflip_anywhere_kills_decryption_attack },
+        AttackMeta { id: "a4", title: "version-byte confusion", target: "cute-e2ee", expectation: Expectation::Held, scope: "instance-only", run: crate::a4_version_confusion_rejected_attack },
+        AttackMeta { id: "a5", title: "exfil via Debug / audit log", target: "vault", expectation: Expectation::Held, scope: "instance-only", run: crate::a5_vault_leaks_nothing_via_debug_or_audit_attack },
+        AttackMeta { id: "a6", title: "split secret vs redactor", target: "vault", expectation: Expectation::FindingPinned("F-RT1", "Medium"), scope: "instance-only", run: crate::a6_redactor_split_secret_limitation_attack },
+        AttackMeta { id: "a7", title: "airgap chunk splice across exports", target: "airgap-toolkit", expectation: Expectation::Held, scope: "instance-only", run: crate::a7_airgap_splice_rejected_attack },
+        AttackMeta { id: "a8", title: "airgap truncation", target: "airgap-toolkit", expectation: Expectation::Held, scope: "instance-only", run: crate::a8_airgap_truncation_detected_attack },
+        AttackMeta { id: "a9", title: "policy name-confusion / implicit allow", target: "failclosed", expectation: Expectation::Held, scope: "instance-only", run: crate::a9_policy_no_implicit_allow_attack },
+        AttackMeta { id: "a10", title: "provenance history rewrite + forged append", target: "provenance", expectation: Expectation::Held, scope: "instance-only", run: crate::a10_provenance_history_rewrite_detected_attack },
+        AttackMeta { id: "a11", title: "backup blob swap / corruption", target: "backup-crypto", expectation: Expectation::Held, scope: "instance-only", run: crate::a11_backup_blob_swap_detected_attack },
+        AttackMeta { id: "a12", title: "IPC call replay (rejected via per-call nonce)", target: "ipc", expectation: Expectation::Held, scope: "instance-only", run: crate::a12_ipc_replay_rejected_attack },
+        AttackMeta { id: "a13", title: "IPC principal isolation", target: "ipc", expectation: Expectation::Held, scope: "instance-only", run: crate::a13_ipc_principal_isolation_attack },
+        AttackMeta { id: "a14", title: "malformed key encodings", target: "cute-e2ee", expectation: Expectation::Held, scope: "instance-only", run: crate::a14_malformed_keys_rejected_attack },
     ]
 }
 
@@ -83,6 +90,7 @@ fn run_one(m: &AttackMeta) -> Value {
         "title": m.title,
         "target": m.target,
         "expectation": expectation_json(m.expectation),
+        "scope": m.scope,
         "reproduced": reproduced,
         "held": held,
     });
@@ -275,11 +283,11 @@ mod tests {
             .call(&ctx, "rt", "attack", serde_json::json!({"id": "a99"}))
             .is_err());
 
-        // full campaign: 12 held + 2 pinned, 0 regressions
+        // full campaign: 13 held + 1 pinned (F-RT1 only; F-RT2 fixed), 0 regressions
         let camp = host.call(&ctx, "rt", "campaign", serde_json::json!({})).expect("campaign");
         assert_eq!(camp.output["total"], serde_json::json!(14));
-        assert_eq!(camp["held"], serde_json::json!(12));
-        assert_eq!(camp["findings_pinned"], serde_json::json!(2));
+        assert_eq!(camp.output["held"], serde_json::json!(13));
+        assert_eq!(camp.output["findings_pinned"], serde_json::json!(1));
         assert_eq!(camp.output["regression_count"], serde_json::json!(0));
 
         let n = host.verify_chain().expect("receipt chain must verify");
