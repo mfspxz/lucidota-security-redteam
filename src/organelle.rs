@@ -254,21 +254,21 @@ mod tests {
         let ctx = CallContext::new("redteam-test", vec![]);
 
         let inv = host.call(&ctx, "rt", "attacks", serde_json::json!({})).expect("attacks");
-        assert_eq!(inv["count"], serde_json::json!(14));
+        assert_eq!(inv.output["count"], serde_json::json!(14));
 
         // a pinned finding reports as finding, not held
         let a6 = host
             .call(&ctx, "rt", "attack", serde_json::json!({"id": "a6"}))
             .expect("attack a6");
-        assert_eq!(a6["reproduced"], serde_json::json!(true));
-        assert_eq!(a6["held"], serde_json::json!(false));
-        assert_eq!(a6["finding"], serde_json::json!("F-RT1"));
+        assert_eq!(a6.output["reproduced"], serde_json::json!(true));
+        assert_eq!(a6.output["held"], serde_json::json!(false));
+        assert_eq!(a6.output["finding"], serde_json::json!("F-RT1"));
 
         // a held attack reports held
         let a1 = host
             .call(&ctx, "rt", "attack", serde_json::json!({"id": "a1"}))
             .expect("attack a1");
-        assert_eq!(a1["held"], serde_json::json!(true));
+        assert_eq!(a1.output["held"], serde_json::json!(true));
 
         // unknown id -> clean failure, still receipted
         assert!(host
@@ -277,10 +277,10 @@ mod tests {
 
         // full campaign: 12 held + 2 pinned, 0 regressions
         let camp = host.call(&ctx, "rt", "campaign", serde_json::json!({})).expect("campaign");
-        assert_eq!(camp["total"], serde_json::json!(14));
+        assert_eq!(camp.output["total"], serde_json::json!(14));
         assert_eq!(camp["held"], serde_json::json!(12));
         assert_eq!(camp["findings_pinned"], serde_json::json!(2));
-        assert_eq!(camp["regression_count"], serde_json::json!(0));
+        assert_eq!(camp.output["regression_count"], serde_json::json!(0));
 
         let n = host.verify_chain().expect("receipt chain must verify");
         assert!(n >= 6, "register + 5 calls = >=6 receipts, got {n}");
